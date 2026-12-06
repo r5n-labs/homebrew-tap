@@ -1,7 +1,7 @@
 class Vigil < Formula
   desc "Self-custody crypto wallet for the terminal"
   homepage "https://vigil.r5n.dev"
-  version "0.15.0"
+  version "0.16.0"
   license "FSL-1.1-ALv2"
 
   depends_on "minisign" => :build
@@ -11,40 +11,40 @@ class Vigil < Formula
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://releases.r5n.dev/vigil/v0.15.0/vigil-darwin-arm64.tar.gz", using: :nounzip
-      sha256 "b7e12bfa958d173d1690802b832c55cf309a7dec552bd36687ef5d0b8a668714"
+      url "https://releases.r5n.dev/vigil/v0.16.0/vigil-darwin-arm64.tar.gz", using: :nounzip
+      sha256 "653b61d9e03fb81331b6b2d91b1611c8129a22b3a88a8d92a5e18d1e678367c1"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/vigil/v0.15.0/vigil-darwin-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "1c527f17fc504fa1ed7c59151c43c3a40f4477cac758bdbc86491420f1238df4"
+        url "https://releases.r5n.dev/vigil/v0.16.0/vigil-darwin-arm64.tar.gz.minisig", using: :nounzip
+        sha256 "d129a6ecf008b9c6a8b3eeb4d5b1736d7ad78e1141119ebc97790deed528e7ea"
       end
     else
-      url "https://releases.r5n.dev/vigil/v0.15.0/vigil-darwin-x64.tar.gz", using: :nounzip
-      sha256 "cd59d660e2d44a0d93b60bce49883a8b96502da5727ebb2149be78bb76939142"
+      url "https://releases.r5n.dev/vigil/v0.16.0/vigil-darwin-x64.tar.gz", using: :nounzip
+      sha256 "ccceaec0ea610702ee2aa0302e1300ff70a3744b394f3dba0f3e638e6c00bc43"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/vigil/v0.15.0/vigil-darwin-x64.tar.gz.minisig", using: :nounzip
-        sha256 "b7ebf6a774c739038330057aa5cfe041a874c5ae44a16d034228e05ff87590a5"
+        url "https://releases.r5n.dev/vigil/v0.16.0/vigil-darwin-x64.tar.gz.minisig", using: :nounzip
+        sha256 "b1b434dcffb73ee82d76f37d5ac283214195403dcc78a84cfb37225a2add826b"
       end
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://releases.r5n.dev/vigil/v0.15.0/vigil-linux-arm64.tar.gz", using: :nounzip
-      sha256 "a64ee6721b863776c1d4c0346b43accbcd0336af11fdd902f00aa733f438d821"
+      url "https://releases.r5n.dev/vigil/v0.16.0/vigil-linux-arm64.tar.gz", using: :nounzip
+      sha256 "02305e2840d6d1b86100549aa62785bcb69f1deaff897eb6a6ce87f400b3cb3a"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/vigil/v0.15.0/vigil-linux-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "79d246ea532ecef734b33023a0ae37320d4caaa6492d3d9eff49ce136aefa945"
+        url "https://releases.r5n.dev/vigil/v0.16.0/vigil-linux-arm64.tar.gz.minisig", using: :nounzip
+        sha256 "cd011baef79455a0682e492ddf4bcab345fe14d04a1f56d25a8a6701aee944d7"
       end
     else
-      url "https://releases.r5n.dev/vigil/v0.15.0/vigil-linux-x64.tar.gz", using: :nounzip
-      sha256 "339d39fcbf2dca4454892cc54d487fbd857c94400b7c1a7dee81c88a11ddf34c"
+      url "https://releases.r5n.dev/vigil/v0.16.0/vigil-linux-x64.tar.gz", using: :nounzip
+      sha256 "a46291fdc69e5a85ef2adad64284a1a00ec66c36fee89140615156ea6c521dd3"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/vigil/v0.15.0/vigil-linux-x64.tar.gz.minisig", using: :nounzip
-        sha256 "957a6a4da42acd8511d32c36c299f1cfbf33b72349513fda6328739e34ced70a"
+        url "https://releases.r5n.dev/vigil/v0.16.0/vigil-linux-x64.tar.gz.minisig", using: :nounzip
+        sha256 "ee85c81bf5d2fc1a520d5c34b387b10509b894055b8c1c7f63d3a4910c79b0ac"
       end
     end
   end
@@ -79,6 +79,9 @@ class Vigil < Formula
       mode = line[0, 10]
       mode.match?(%r{\A[-d][rwx-]{9}\z}) && mode[5] != "w" && mode[8] != "w"
     }
+    # The multicall-1 archive carries one bin/vigil, which runs the daemon
+    # when started as vigil-api; this formula makes that name, below.
+    odie "the multicall-1 archive must not carry bin/vigil-api" if names.include?("bin/vigil-api")
     system "tar", "-xzpf", archive
 
     safe_entry = lambda do |path|
@@ -114,10 +117,15 @@ class Vigil < Formula
     safe_directory_path.call(buildpath/"bin")
     safe_directory_path.call(bin, prefix)
     safe_directory_path.call(pkgshare, prefix)
-    %w[bin/vigil bin/vigil-api LICENSE RELEASE-IDENTITY.json].each do |path|
+    %w[bin/vigil LICENSE RELEASE-IDENTITY.json].each do |path|
       safe_entry.call(path)
       odie "release member is not a regular file: #{path}" unless File.file?(path)
     end
+    # The signed manifest names the layout (scripts/releaseArtifactIdentity.ts):
+    # exactly one entry, and the one this release was built with.
+    layouts = File.readlines("RELEASE-IDENTITY.json").grep(/"layout"/)
+    odie "release archive does not name the multicall-1 layout" unless layouts.length == 1 &&
+      layouts.first.match?(%r{\A\s*"layout"\s*:\s*"multicall-1",?\s*\z})
     require "find"
     odie "release notices are not a directory" unless File.directory?("THIRD-PARTY-NOTICES")
     Find.find("THIRD-PARTY-NOTICES") { |path| safe_entry.call(path) }
@@ -147,7 +155,13 @@ class Vigil < Formula
       odie "installation target already exists: #{path}" if path.exist? || path.symlink?
     end
     bin.install "bin/vigil"
-    bin.install "bin/vigil-api"
+    # The daemon role is the same file under a second name, a hard link in this
+    # version's Cellar prefix. Never a symlink: it would resolve to vigil.
+    FileUtils.ln bin/"vigil", bin/"vigil-api"
+    vigil = File.lstat(bin/"vigil")
+    daemon = File.lstat(bin/"vigil-api")
+    odie "bin/vigil-api is not the formula's hard link to bin/vigil" unless vigil.file? && daemon.file? &&
+      [daemon.dev, daemon.ino, daemon.nlink] == [vigil.dev, vigil.ino, 2]
     if File.exist?(bundle)
       # Move the complete signed app next to the real Cellar executable. Do not
       # re-sign, flatten or chmod its resources or embedded provisioning profile.
@@ -170,5 +184,7 @@ class Vigil < Formula
   test do
     assert_match "vigil #{version}", shell_output("#{bin}/vigil --version")
     assert_match "vigil-api #{version}", shell_output("#{bin}/vigil-api --version")
+    daemon = File.lstat(bin/"vigil-api")
+    assert_equal [File.lstat(bin/"vigil").ino, 2], [daemon.ino, daemon.nlink]
   end
 end
