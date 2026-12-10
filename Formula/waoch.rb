@@ -1,57 +1,57 @@
-class Vigil < Formula
+class Waoch < Formula
   desc "Self-custody crypto wallet for the terminal"
-  homepage "https://vigil.r5n.dev"
-  version "0.16.0"
+  homepage "https://waoch.com"
+  version "0.17.2"
   license "FSL-1.1-ALv2"
 
   depends_on "minisign" => :build
 
   # Preserve the release app through Homebrew's post-install cleaner too.
-  skip_clean "bin/VigilTouchID.app"
+  skip_clean "bin/WaochTouchID.app"
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://releases.r5n.dev/vigil/v0.16.0/vigil-darwin-arm64.tar.gz", using: :nounzip
-      sha256 "653b61d9e03fb81331b6b2d91b1611c8129a22b3a88a8d92a5e18d1e678367c1"
+      url "https://releases.r5n.dev/waoch/v0.17.2/waoch-darwin-arm64.tar.gz", using: :nounzip
+      sha256 "1ae5a8553e5fca539ad444d425af30266d9ab872b0f0acf104289cf413759606"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/vigil/v0.16.0/vigil-darwin-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "d129a6ecf008b9c6a8b3eeb4d5b1736d7ad78e1141119ebc97790deed528e7ea"
+        url "https://releases.r5n.dev/waoch/v0.17.2/waoch-darwin-arm64.tar.gz.minisig", using: :nounzip
+        sha256 "103c4cc45a7d54e97c86fc062fd4804edfc73c89f5d3fcde972718043d15e01c"
       end
     else
-      url "https://releases.r5n.dev/vigil/v0.16.0/vigil-darwin-x64.tar.gz", using: :nounzip
-      sha256 "ccceaec0ea610702ee2aa0302e1300ff70a3744b394f3dba0f3e638e6c00bc43"
+      url "https://releases.r5n.dev/waoch/v0.17.2/waoch-darwin-x64.tar.gz", using: :nounzip
+      sha256 "70b8f36c1cdd1769230c7c51edce79c440250f4ccce0bbe8c69696acf3b521fe"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/vigil/v0.16.0/vigil-darwin-x64.tar.gz.minisig", using: :nounzip
-        sha256 "b1b434dcffb73ee82d76f37d5ac283214195403dcc78a84cfb37225a2add826b"
+        url "https://releases.r5n.dev/waoch/v0.17.2/waoch-darwin-x64.tar.gz.minisig", using: :nounzip
+        sha256 "b5537f88864e33fb8d3de981578e95f7cebb94ee1916d2061969bd07276c252d"
       end
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://releases.r5n.dev/vigil/v0.16.0/vigil-linux-arm64.tar.gz", using: :nounzip
-      sha256 "02305e2840d6d1b86100549aa62785bcb69f1deaff897eb6a6ce87f400b3cb3a"
+      url "https://releases.r5n.dev/waoch/v0.17.2/waoch-linux-arm64.tar.gz", using: :nounzip
+      sha256 "6883512ee40d6a79d171c86d25c966307b5d2302836ab6f636750eeba545790d"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/vigil/v0.16.0/vigil-linux-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "cd011baef79455a0682e492ddf4bcab345fe14d04a1f56d25a8a6701aee944d7"
+        url "https://releases.r5n.dev/waoch/v0.17.2/waoch-linux-arm64.tar.gz.minisig", using: :nounzip
+        sha256 "bcb9a62f9a132009902cbd310162a27b15762784127535e7db7e46cb632eb2bb"
       end
     else
-      url "https://releases.r5n.dev/vigil/v0.16.0/vigil-linux-x64.tar.gz", using: :nounzip
-      sha256 "a46291fdc69e5a85ef2adad64284a1a00ec66c36fee89140615156ea6c521dd3"
+      url "https://releases.r5n.dev/waoch/v0.17.2/waoch-linux-x64.tar.gz", using: :nounzip
+      sha256 "b072bb853feed93daf7c2de3ed47e8744086af87809b9fa35ee6127f8cf0fc73"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/vigil/v0.16.0/vigil-linux-x64.tar.gz.minisig", using: :nounzip
-        sha256 "ee85c81bf5d2fc1a520d5c34b387b10509b894055b8c1c7f63d3a4910c79b0ac"
+        url "https://releases.r5n.dev/waoch/v0.17.2/waoch-linux-x64.tar.gz.minisig", using: :nounzip
+        sha256 "9a596ba30f20b89345e5c77f436df30f63b785164b337241ac295a32d0bff0f3"
       end
     end
   end
 
   def install
     platform = "#{OS.mac? ? "darwin" : "linux"}-#{Hardware::CPU.arm? ? "arm64" : "x64"}"
-    archive = buildpath/"vigil-#{platform}.tar.gz"
+    archive = buildpath/"waoch-#{platform}.tar.gz"
     # The release keys install.sh pins: a signature by any one of them
     # verifies, and minisign refuses a key whose id the signature does not name.
     release_keys = %w[
@@ -62,9 +62,9 @@ class Vigil < Formula
     resource("release-signature").stage do
       verified = release_keys.any? do |key|
         quiet_system Formula["minisign"].opt_bin/"minisign", "-Vm", archive,
-                     "-x", "vigil-#{platform}.tar.gz.minisig", "-P", key
+                     "-x", "waoch-#{platform}.tar.gz.minisig", "-P", key
       end
-      odie "vigil-#{platform}.tar.gz is not signed by a pinned Vigil release key" unless verified
+      odie "waoch-#{platform}.tar.gz is not signed by a pinned Waoch release key" unless verified
     end
     # Refuse links, special entries, escaping/duplicate paths and writable
     # metadata before tar can materialise any archive member.
@@ -79,9 +79,15 @@ class Vigil < Formula
       mode = line[0, 10]
       mode.match?(%r{\A[-d][rwx-]{9}\z}) && mode[5] != "w" && mode[8] != "w"
     }
-    # The multicall-1 archive carries one bin/vigil, which runs the daemon
-    # when started as vigil-api; this formula makes that name, below.
-    odie "the multicall-1 archive must not carry bin/vigil-api" if names.include?("bin/vigil-api")
+    # The multicall-3 archive carries one executable, bin/waoch, which runs
+    # the terminal app as waoch and the daemon as waoch-api; this formula
+    # installs it as waoch and makes waoch-api, below. Beside it bin/ holds only
+    # the Touch ID helper: any other member is not this release's.
+    names.select { |name| name.start_with?("bin/") }.each do |name|
+      odie "the multicall-3 archive must not carry #{name}" unless
+        %w[bin/waoch bin/waoch-touchid bin/WaochTouchID.app].include?(name) ||
+        name.start_with?("bin/WaochTouchID.app/")
+    end
     system "tar", "-xzpf", archive
 
     safe_entry = lambda do |path|
@@ -117,20 +123,20 @@ class Vigil < Formula
     safe_directory_path.call(buildpath/"bin")
     safe_directory_path.call(bin, prefix)
     safe_directory_path.call(pkgshare, prefix)
-    %w[bin/vigil LICENSE RELEASE-IDENTITY.json].each do |path|
+    %w[bin/waoch LICENSE RELEASE-IDENTITY.json].each do |path|
       safe_entry.call(path)
       odie "release member is not a regular file: #{path}" unless File.file?(path)
     end
     # The signed manifest names the layout (scripts/releaseArtifactIdentity.ts):
     # exactly one entry, and the one this release was built with.
     layouts = File.readlines("RELEASE-IDENTITY.json").grep(/"layout"/)
-    odie "release archive does not name the multicall-1 layout" unless layouts.length == 1 &&
-      layouts.first.match?(%r{\A\s*"layout"\s*:\s*"multicall-1",?\s*\z})
+    odie "release archive does not name the multicall-3 layout" unless layouts.length == 1 &&
+      layouts.first.match?(%r{\A\s*"layout"\s*:\s*"multicall-3",?\s*\z})
     require "find"
     odie "release notices are not a directory" unless File.directory?("THIRD-PARTY-NOTICES")
     Find.find("THIRD-PARTY-NOTICES") { |path| safe_entry.call(path) }
-    bundle = "bin/VigilTouchID.app"
-    raw = "bin/vigil-touchid"
+    bundle = "bin/WaochTouchID.app"
+    raw = "bin/waoch-touchid"
     if File.exist?(bundle)
       odie "conflicting Touch ID helper layouts" if File.exist?(raw)
       odie "Touch ID bundle is only supported on macOS" unless OS.mac?
@@ -140,51 +146,55 @@ class Vigil < Formula
         odie "Touch ID bundle is too large" if count > 32
         safe_entry.call(path)
       end
-      %w[Contents/Info.plist Contents/embedded.provisionprofile Contents/MacOS/vigil-touchid].each do |name|
+      %w[Contents/Info.plist Contents/embedded.provisionprofile Contents/MacOS/waoch-touchid].each do |name|
         odie "Touch ID bundle is incomplete" unless File.file?("#{bundle}/#{name}") && File.size?("#{bundle}/#{name}")
       end
-      odie "Touch ID helper is not executable" unless File.executable?("#{bundle}/Contents/MacOS/vigil-touchid")
+      odie "Touch ID helper is not executable" unless File.executable?("#{bundle}/Contents/MacOS/waoch-touchid")
     elsif File.exist?(raw)
       safe_entry.call(raw)
       odie "raw Touch ID helper is not a file" unless File.file?(raw)
     end
     # Homebrew owns the fresh versioned Cellar prefix and its upgrade rollback.
     # Refuse pre-existing targets; never write through an entry from another layout.
-    [bin/"vigil", bin/"vigil-api", bin/"vigil-touchid", bin/"VigilTouchID.app",
+    [bin/"waoch", bin/"waoch-api", bin/"waoch-touchid", bin/"WaochTouchID.app",
      pkgshare/"LICENSE", pkgshare/"RELEASE-IDENTITY.json", pkgshare/"THIRD-PARTY-NOTICES"].each do |path|
       odie "installation target already exists: #{path}" if path.exist? || path.symlink?
     end
-    bin.install "bin/vigil"
-    # The daemon role is the same file under a second name, a hard link in this
-    # version's Cellar prefix. Never a symlink: it would resolve to vigil.
-    FileUtils.ln bin/"vigil", bin/"vigil-api"
-    vigil = File.lstat(bin/"vigil")
-    daemon = File.lstat(bin/"vigil-api")
-    odie "bin/vigil-api is not the formula's hard link to bin/vigil" unless vigil.file? && daemon.file? &&
-      [daemon.dev, daemon.ino, daemon.nlink] == [vigil.dev, vigil.ino, 2]
+    bin.install "bin/waoch"
+    # waoch-api runs the daemon role: the same file under another name, a hard
+    # link in this version's Cellar prefix. Never a symlink: it would resolve
+    # to waoch.
+    FileUtils.ln bin/"waoch", bin/"waoch-api"
+    waoch = File.lstat(bin/"waoch")
+    link = File.lstat(bin/"waoch-api")
+    odie "bin/waoch-api is not the formula's hard link to bin/waoch" unless waoch.file? && link.file? &&
+      [link.dev, link.ino, link.nlink] == [waoch.dev, waoch.ino, 2]
     if File.exist?(bundle)
       # Move the complete signed app next to the real Cellar executable. Do not
       # re-sign, flatten or chmod its resources or embedded provisioning profile.
-      bin.install "bin/VigilTouchID.app"
+      bin.install "bin/WaochTouchID.app"
     elsif File.exist?(raw)
-      bin.install "bin/vigil-touchid"
+      bin.install "bin/waoch-touchid"
     end
     pkgshare.install "LICENSE"
     pkgshare.install "RELEASE-IDENTITY.json"
     pkgshare.install "THIRD-PARTY-NOTICES"
   end
 
+  # The service runs the daemon as waoch-api (homebrew.mxcl.waoch on macOS,
+  # homebrew.waoch on Linux).
   service do
-    run [opt_bin/"vigil-api"]
+    run [opt_bin/"waoch-api"]
     keep_alive true
-    log_path var/"log/vigil-api.log"
-    error_log_path var/"log/vigil-api.log"
+    log_path var/"log/waoch-api.log"
+    error_log_path var/"log/waoch-api.log"
   end
 
   test do
-    assert_match "vigil #{version}", shell_output("#{bin}/vigil --version")
-    assert_match "vigil-api #{version}", shell_output("#{bin}/vigil-api --version")
-    daemon = File.lstat(bin/"vigil-api")
-    assert_equal [File.lstat(bin/"vigil").ino, 2], [daemon.ino, daemon.nlink]
+    # Each name prints itself, so each line also shows it reached its role.
+    %w[waoch waoch-api].each do |name|
+      assert_match "#{name} #{version}", shell_output("#{bin}/#{name} --version")
+      assert_equal [File.lstat(bin/"waoch").ino, 2], [File.lstat(bin/name).ino, File.lstat(bin/name).nlink]
+    end
   end
 end
