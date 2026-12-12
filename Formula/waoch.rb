@@ -1,7 +1,7 @@
 class Waoch < Formula
   desc "Self-custody crypto wallet for the terminal"
   homepage "https://waoch.com"
-  version "0.17.2"
+  version "0.18.0"
   license "FSL-1.1-ALv2"
 
   depends_on "minisign" => :build
@@ -11,40 +11,40 @@ class Waoch < Formula
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://releases.r5n.dev/waoch/v0.17.2/waoch-darwin-arm64.tar.gz", using: :nounzip
-      sha256 "1ae5a8553e5fca539ad444d425af30266d9ab872b0f0acf104289cf413759606"
+      url "https://releases.r5n.dev/waoch/v0.18.0/waoch-darwin-arm64.tar.gz", using: :nounzip
+      sha256 "4736a7d256909020620f4dac8b607dc4f9db30348bcce3a46914513e0b5ca896"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.17.2/waoch-darwin-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "103c4cc45a7d54e97c86fc062fd4804edfc73c89f5d3fcde972718043d15e01c"
+        url "https://releases.r5n.dev/waoch/v0.18.0/waoch-darwin-arm64.tar.gz.minisig", using: :nounzip
+        sha256 "6f4cbb2842fd0035726528dbc4dea126d21658d60448c8c9218c9b058c9b5933"
       end
     else
-      url "https://releases.r5n.dev/waoch/v0.17.2/waoch-darwin-x64.tar.gz", using: :nounzip
-      sha256 "70b8f36c1cdd1769230c7c51edce79c440250f4ccce0bbe8c69696acf3b521fe"
+      url "https://releases.r5n.dev/waoch/v0.18.0/waoch-darwin-x64.tar.gz", using: :nounzip
+      sha256 "9eabab8416f17139292ae3dbfadc7ddebe3a0ca3b281dabac6a1e8c71bf02277"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.17.2/waoch-darwin-x64.tar.gz.minisig", using: :nounzip
-        sha256 "b5537f88864e33fb8d3de981578e95f7cebb94ee1916d2061969bd07276c252d"
+        url "https://releases.r5n.dev/waoch/v0.18.0/waoch-darwin-x64.tar.gz.minisig", using: :nounzip
+        sha256 "44f0cd7110b253a28d516fa3df9bbe2182e5e3a1c20edf15eb47c90dfe66c4bb"
       end
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://releases.r5n.dev/waoch/v0.17.2/waoch-linux-arm64.tar.gz", using: :nounzip
-      sha256 "6883512ee40d6a79d171c86d25c966307b5d2302836ab6f636750eeba545790d"
+      url "https://releases.r5n.dev/waoch/v0.18.0/waoch-linux-arm64.tar.gz", using: :nounzip
+      sha256 "ed7528db8a4455b3288cbd2a31ec4a728b57ab5223c631f6c64516809178636e"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.17.2/waoch-linux-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "bcb9a62f9a132009902cbd310162a27b15762784127535e7db7e46cb632eb2bb"
+        url "https://releases.r5n.dev/waoch/v0.18.0/waoch-linux-arm64.tar.gz.minisig", using: :nounzip
+        sha256 "f335dbfa65e4c69d66aad2f804f5bb74c3725428054e544479026ebb11724860"
       end
     else
-      url "https://releases.r5n.dev/waoch/v0.17.2/waoch-linux-x64.tar.gz", using: :nounzip
-      sha256 "b072bb853feed93daf7c2de3ed47e8744086af87809b9fa35ee6127f8cf0fc73"
+      url "https://releases.r5n.dev/waoch/v0.18.0/waoch-linux-x64.tar.gz", using: :nounzip
+      sha256 "7433051c352b0d074cb70db2e80daabc558c7f7c3232af22a63c5a0cb7b71e5f"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.17.2/waoch-linux-x64.tar.gz.minisig", using: :nounzip
-        sha256 "9a596ba30f20b89345e5c77f436df30f63b785164b337241ac295a32d0bff0f3"
+        url "https://releases.r5n.dev/waoch/v0.18.0/waoch-linux-x64.tar.gz.minisig", using: :nounzip
+        sha256 "78233212567bb63c10264b46980243676dba0577b3051fce887e833638c98c3b"
       end
     end
   end
