@@ -10,11 +10,17 @@ brew tap r5n-labs/tap
 
 ## Available
 
-### vigil
+### waoch
+
+A self-custody crypto wallet for the terminal ([waoch.com](https://waoch.com)).
 
 ```bash
-brew install r5n-labs/tap/vigil
+brew install r5n-labs/tap/waoch
+waoch
 ```
+
+The first start of `waoch` offers to run its daemon with `brew services`.
+After an upgrade, restart it with `brew services restart waoch`.
 
 | Platform | Architecture |
 |----------|-------------|
