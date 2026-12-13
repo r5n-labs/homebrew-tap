@@ -1,7 +1,7 @@
 class Waoch < Formula
   desc "Self-custody crypto wallet for the terminal"
   homepage "https://waoch.com"
-  version "0.18.0"
+  version "0.19.0"
   license "FSL-1.1-ALv2"
 
   depends_on "minisign" => :build
@@ -11,40 +11,40 @@ class Waoch < Formula
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://releases.r5n.dev/waoch/v0.18.0/waoch-darwin-arm64.tar.gz", using: :nounzip
-      sha256 "4736a7d256909020620f4dac8b607dc4f9db30348bcce3a46914513e0b5ca896"
+      url "https://releases.r5n.dev/waoch/v0.19.0/waoch-darwin-arm64.tar.gz", using: :nounzip
+      sha256 "e0e4de53c48c60af432d345fbf7bddbfdd90fdd705ae1c4ef21b33155b173b9d"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.18.0/waoch-darwin-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "6f4cbb2842fd0035726528dbc4dea126d21658d60448c8c9218c9b058c9b5933"
+        url "https://releases.r5n.dev/waoch/v0.19.0/waoch-darwin-arm64.tar.gz.minisig", using: :nounzip
+        sha256 "bd650ff4100d00e95cc8d9eb1fdbc61f673ef4f07c97154e258f23cb1ba632c0"
       end
     else
-      url "https://releases.r5n.dev/waoch/v0.18.0/waoch-darwin-x64.tar.gz", using: :nounzip
-      sha256 "9eabab8416f17139292ae3dbfadc7ddebe3a0ca3b281dabac6a1e8c71bf02277"
+      url "https://releases.r5n.dev/waoch/v0.19.0/waoch-darwin-x64.tar.gz", using: :nounzip
+      sha256 "7604ab32d8011e8f255f23ef26f64afbf3d637de120f336f931aae5616de14f2"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.18.0/waoch-darwin-x64.tar.gz.minisig", using: :nounzip
-        sha256 "44f0cd7110b253a28d516fa3df9bbe2182e5e3a1c20edf15eb47c90dfe66c4bb"
+        url "https://releases.r5n.dev/waoch/v0.19.0/waoch-darwin-x64.tar.gz.minisig", using: :nounzip
+        sha256 "740a4cd40558e3baf64160ff26e9c54ccf160165613181e83efbbc982958cff0"
       end
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://releases.r5n.dev/waoch/v0.18.0/waoch-linux-arm64.tar.gz", using: :nounzip
-      sha256 "ed7528db8a4455b3288cbd2a31ec4a728b57ab5223c631f6c64516809178636e"
+      url "https://releases.r5n.dev/waoch/v0.19.0/waoch-linux-arm64.tar.gz", using: :nounzip
+      sha256 "ce311972361234882894193b958ba2e38b8521746725db77bc21fade16d98b8f"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.18.0/waoch-linux-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "f335dbfa65e4c69d66aad2f804f5bb74c3725428054e544479026ebb11724860"
+        url "https://releases.r5n.dev/waoch/v0.19.0/waoch-linux-arm64.tar.gz.minisig", using: :nounzip
+        sha256 "66018de9351c2a599050a499e89d5eda97d2cb5f0d9b8f43e6ea8c939958b8e7"
       end
     else
-      url "https://releases.r5n.dev/waoch/v0.18.0/waoch-linux-x64.tar.gz", using: :nounzip
-      sha256 "7433051c352b0d074cb70db2e80daabc558c7f7c3232af22a63c5a0cb7b71e5f"
+      url "https://releases.r5n.dev/waoch/v0.19.0/waoch-linux-x64.tar.gz", using: :nounzip
+      sha256 "adbb2299567fb98b5f3a50ad7f72b2bdd1d2de0915c47e1bb3d4bb4a95c8834a"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.18.0/waoch-linux-x64.tar.gz.minisig", using: :nounzip
-        sha256 "78233212567bb63c10264b46980243676dba0577b3051fce887e833638c98c3b"
+        url "https://releases.r5n.dev/waoch/v0.19.0/waoch-linux-x64.tar.gz.minisig", using: :nounzip
+        sha256 "d565d2a7f969efd8905fa3f8a327bce42bda00f9983197f709ee4c1b5ce21ce3"
       end
     end
   end
@@ -188,6 +188,15 @@ class Waoch < Formula
     keep_alive true
     log_path var/"log/waoch-api.log"
     error_log_path var/"log/waoch-api.log"
+  end
+
+  def caveats
+    <<~EOS
+      Run waoch: its first start offers to run the daemon in the background
+      at login, through brew services. The terminal app and the daemon must
+      run the same version, so restart the daemon after each upgrade:
+        brew services restart waoch
+    EOS
   end
 
   test do
