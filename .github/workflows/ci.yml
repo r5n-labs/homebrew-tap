@@ -108,7 +108,8 @@ jobs:
         formula: ${{ fromJSON(needs.detect.outputs.formulae) }}
         os: [macos-26, macos-26-intel, ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # Homebrew has no bottles for Intel Macs, so dependencies compile there.
+    timeout-minutes: 60
     env:
       FORMULA: ${{ github.repository_owner }}/tap/${{ matrix.formula }}
     steps:
