@@ -51,6 +51,12 @@ class Waoch < Formula
   skip_clean "bin/WaochTouchID.app"
 
   def install
+    # Homebrew creates this version's prefix under the user's umask, so 002,
+    # common on Linux, leaves it group-writable. Take that write access away
+    # from our own directory first; every check below still has to pass.
+    File.umask(0022)
+    prefix.chmod 0755 if prefix.directory? && !prefix.symlink? && prefix.owned?
+
     os = OS.mac? ? "darwin" : "linux"
     arch = Hardware::CPU.arm? ? "arm64" : "x64"
     platform = "#{os}-#{arch}"

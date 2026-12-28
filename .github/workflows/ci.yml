@@ -115,13 +115,6 @@ jobs:
     steps:
       - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
 
-      # GitHub's Linux image puts a default ACL on the Cellar that makes every
-      # new directory group-writable, whatever the umask. An ordinary Homebrew
-      # installation has none, and waoch refuses a group-writable prefix.
-      - name: Remove the runner image's default ACL
-        if: runner.os == 'Linux'
-        run: sudo setfacl -Rb "$(brew --cellar)"
-
       # A formula that declares `depends_on :macos` or an architecture is
       # skipped where it cannot be installed.
       - name: Check platform support
