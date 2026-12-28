@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 cask "invoicy" do
-  version "0.12.0"
-  sha256 "524187ca8ec9863473f7702274e424883eaa846ec6dbd329751f3b06cbeeb65e"
+  version "0.13.0"
+  sha256 "7c3d6f5e51bab99a30080a9ea2a0420cbe220094383695ea1276263cb9730f12"
 
   url "https://releases.r5n.dev/invoicy/Invoicy-#{version}-macos-arm64.dmg"
   name "Invoicy"
@@ -10,7 +10,7 @@ cask "invoicy" do
   homepage "https://r5n.dev/"
 
   livecheck do
-    url "https://releases.r5n.dev/invoicy/stable-macos-arm64-update.json"
+    url "https://releases.r5n.dev/invoicy/blood-stable-macos-arm64.json"
     strategy :json do |json|
       json["version"]
     end
