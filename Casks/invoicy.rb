@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 cask "invoicy" do
-  version "0.13.0"
-  sha256 "7c3d6f5e51bab99a30080a9ea2a0420cbe220094383695ea1276263cb9730f12"
+  version "0.14.0"
+  sha256 "bde1b290474eaaef7e4b2f4ba27ae27141134423e8dfd953f3c9046ace02fae6"
 
   url "https://releases.r5n.dev/invoicy/Invoicy-#{version}-macos-arm64.dmg"
   name "Invoicy"
