@@ -1,0 +1,184 @@
+# The tap's only workflow. It finds packages by path, so a new Formula/<name>.rb
+# or Casks/<name>.rb is checked without any change here.
+name: CI
+
+on:
+  pull_request:
+    paths: &paths
+      - Formula/**
+      - Casks/**
+      - .github/workflows/ci.yml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  detect:
+    name: Detect packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      formulae: ${{ steps.packages.outputs.formulae }}
+      casks: ${{ steps.packages.outputs.casks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Changed packages only; every package on a manual run, a workflow change
+      # or a push whose previous commit is unknown.
+      - name: List the packages to test
+        id: packages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+            git diff --quiet "$BASE" HEAD -- .github/workflows; then
+            files=$(git diff --name-only --diff-filter=d "$BASE" HEAD -- Formula Casks)
+          else
+            files=$(git ls-files Formula Casks)
+          fi
+          names() { sed -n "s|^$1/\(.*\)\.rb$|\1|p" <<<"$files" | jq -Rnc '[inputs]'; }
+          echo "formulae=$(names Formula)" >> "$GITHUB_OUTPUT"
+          echo "casks=$(names Casks)" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+  lint:
+    name: Lint
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      # Checks out this repository as the installed tap and trusts it.
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+
+      - name: Style
+        run: brew style "$GITHUB_REPOSITORY_OWNER/tap"
+
+      - name: Load every package for every platform
+        if: ${{ !cancelled() }}
+        run: brew readall --aliases --os=all --arch=all "$GITHUB_REPOSITORY_OWNER/tap"
+
+      - name: Audit
+        if: ${{ !cancelled() }}
+        run: brew audit --except=installed --tap="$GITHUB_REPOSITORY_OWNER/tap"
+
+      - name: Require pinned downloads from the release origin
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          status=0
+          for file in Formula/*.rb Casks/*.rb; do
+            origin="https://releases.r5n.dev/$(basename "$file" .rb)/"
+            if grep -nE '^[[:space:]]*url[[:space:]]' "$file" | grep -vF "url \"$origin"; then
+              echo "::error file=$file::Every url must start with $origin"
+              status=1
+            fi
+            if grep -n ':no_check' "$file"; then
+              echo "::error file=$file::Every download needs a SHA-256 pin"
+              status=1
+            fi
+          done
+          exit "$status"
+
+  formula:
+    name: ${{ matrix.formula }} (${{ matrix.os }})
+    needs: detect
+    if: needs.detect.outputs.formulae != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        formula: ${{ fromJSON(needs.detect.outputs.formulae) }}
+        os: [macos-26, macos-26-intel, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    # Homebrew has no bottles for Intel Macs, so dependencies compile there.
+    timeout-minutes: 60
+    env:
+      FORMULA: ${{ github.repository_owner }}/tap/${{ matrix.formula }}
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+
+      # A formula that declares `depends_on :macos` or an architecture is
+      # skipped where it cannot be installed.
+      - name: Check platform support
+        id: platform
+        env:
+          HOMEBREW_CI_FORMULA: ${{ env.FORMULA }} # brew passes on only HOMEBREW_* variables
+        run: |
+          set -euo pipefail
+          supported=$(brew ruby -e 'puts Formula[ENV.fetch("HOMEBREW_CI_FORMULA")].requirements.all?(&:satisfied?)')
+          [[ "$supported" == true || "$supported" == false ]]
+          echo "supported=$supported" >> "$GITHUB_OUTPUT"
+          [[ "$supported" == true ]] || echo "::notice::$FORMULA does not support ${{ matrix.os }}"
+
+      - name: Install
+        if: steps.platform.outputs.supported == 'true'
+        run: brew install --formula "$FORMULA"
+
+      - name: Test
+        if: steps.platform.outputs.supported == 'true'
+        run: brew test "$FORMULA"
+
+  cask:
+    name: ${{ matrix.cask }} (macos-26)
+    needs: detect
+    if: needs.detect.outputs.casks != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        cask: ${{ fromJSON(needs.detect.outputs.casks) }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      CASK: ${{ github.repository_owner }}/tap/${{ matrix.cask }}
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+
+      # Homebrew compares the download with the cask's SHA-256 here.
+      - name: Download
+        run: brew fetch --cask "$CASK"
+
+      - name: Verify the disk image's signature and notarisation
+        run: |
+          set -euo pipefail
+          installer=$(brew --cache --cask "$CASK")
+          if [[ "$installer" != *.dmg ]]; then
+            echo "::notice::$CASK is not a disk image; only the installed app is verified"
+            exit 0
+          fi
+          codesign --verify --strict --verbose=2 "$installer"
+          spctl --assess --type open --context context:primary-signature --verbose=4 "$installer"
+          xcrun stapler validate "$installer"
+
+      - name: Install
+        run: brew install --cask "$CASK"
+
+      - name: Verify the installed app's signature and notarisation
+        run: |
+          set -euo pipefail
+          brew info --json=v2 --cask "$CASK" |
+            jq -r '.casks[0].artifacts[] | select(.app) | .target // "/Applications/\(.app[0])"' > "$RUNNER_TEMP/apps"
+          while IFS= read -r app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            spctl --assess --type execute --verbose=4 "$app"
+          done < "$RUNNER_TEMP/apps"
+
+      - name: Uninstall
+        run: brew uninstall --cask "$CASK"

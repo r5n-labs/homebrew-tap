@@ -1,47 +1,40 @@
 # r5n-labs Homebrew Tap
 
-Homebrew formulae for r5n-labs projects.
+Homebrew packages for r5n-labs projects.
 
-## Installation
+| Package | What it is | Install | Platforms |
+| --- | --- | --- | --- |
+| [waoch](https://waoch.com) | Self-custody crypto wallet for the terminal | `brew install r5n-labs/tap/waoch` | macOS and Linux, arm64 and x64 |
+| [invoicy](https://r5n.dev) | Local-first invoicing for Polish sole proprietors | `brew install --cask r5n-labs/tap/invoicy` | macOS 13 or later, arm64 |
 
-```bash
-brew tap r5n-labs/tap
-```
+`waoch` is a command-line program, so it is a formula. Invoicy is a desktop app,
+so it is a cask. The full name adds the tap and trusts only that package; there
+is no need to run `brew tap` first.
 
-## Available
+## After installing
 
-### waoch
-
-A self-custody crypto wallet for the terminal ([waoch.com](https://waoch.com)).
-
-```bash
-brew install r5n-labs/tap/waoch
-waoch
-```
-
-The first start of `waoch` offers to run its daemon with `brew services`.
-After an upgrade, restart it with `brew services restart waoch`.
-
-| Platform | Architecture |
-|----------|-------------|
-| macOS | arm64, x64 |
-| Linux | arm64, x64 |
-
-### invoicy
-
-```bash
-brew install --cask r5n-labs/tap/invoicy
-```
-
-| Platform | Architecture |
-|----------|-------------|
-| macOS | arm64 |
-
-The signed macOS arm64 installer is also available as a [direct download](https://releases.r5n.dev/invoicy/Invoicy-macos-arm64.dmg).
+- **waoch:** run `waoch`. Its first start offers to run the daemon with
+  `brew services`.
+- **invoicy:** open Invoicy from Applications. Without Homebrew, use the
+  [signed installer](https://releases.r5n.dev/invoicy/Invoicy-macos-arm64.dmg),
+  which updates itself.
 
 ## Updating
 
 ```bash
 brew update
-brew upgrade
+brew upgrade waoch
+brew services restart waoch   # the app and its daemon must run the same version
+brew upgrade --cask invoicy
 ```
+
+## Maintenance
+
+Each project's release pipeline writes its own file in `Formula/` or `Casks/`.
+Change the generator in that project, not the file here: the next release
+overwrites it.
+
+[`ci.yml`](.github/workflows/ci.yml) is the only workflow. It lints the whole
+tap, then installs and tests each changed package on every platform it supports.
+A new package needs no workflow of its own, only downloads under
+`https://releases.r5n.dev/<package>/` with a SHA-256 pin.

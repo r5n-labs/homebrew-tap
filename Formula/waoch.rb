@@ -1,3 +1,5 @@
+require "English"
+
 class Waoch < Formula
   desc "Self-custody crypto wallet for the terminal"
   homepage "https://waoch.com"
@@ -5,10 +7,6 @@ class Waoch < Formula
   license "FSL-1.1-ALv2"
 
   depends_on "minisign" => :build
-
-  # Preserve the release app through Homebrew's post-install cleaner too.
-  skip_clean "bin/WaochTouchID.app"
-
   on_macos do
     if Hardware::CPU.arm?
       url "https://releases.r5n.dev/waoch/v0.19.0/waoch-darwin-arm64.tar.gz", using: :nounzip
@@ -49,8 +47,19 @@ class Waoch < Formula
     end
   end
 
+  # Preserve the release app through Homebrew's post-install cleaner too.
+  skip_clean "bin/WaochTouchID.app"
+
   def install
-    platform = "#{OS.mac? ? "darwin" : "linux"}-#{Hardware::CPU.arm? ? "arm64" : "x64"}"
+    # Homebrew creates this version's prefix under the user's umask, so 002,
+    # common on Linux, leaves it group-writable. Take that write access away
+    # from our own directory first; every check below still has to pass.
+    File.umask(0022)
+    prefix.chmod 0755 if prefix.directory? && !prefix.symlink? && prefix.owned?
+
+    os = OS.mac? ? "darwin" : "linux"
+    arch = Hardware::CPU.arm? ? "arm64" : "x64"
+    platform = "#{os}-#{arch}"
     archive = buildpath/"waoch-#{platform}.tar.gz"
     # The release keys install.sh pins: a signature by any one of them
     # verifies, and minisign refuses a key whose id the signature does not name.
@@ -61,7 +70,7 @@ class Waoch < Formula
     # the archive intact until its signature has also been verified.
     resource("release-signature").stage do
       verified = release_keys.any? do |key|
-        quiet_system Formula["minisign"].opt_bin/"minisign", "-Vm", archive,
+        quiet_system formula_opt_bin("minisign")/"minisign", "-Vm", archive,
                      "-x", "waoch-#{platform}.tar.gz.minisig", "-P", key
       end
       odie "waoch-#{platform}.tar.gz is not signed by a pinned Waoch release key" unless verified
@@ -69,53 +78,64 @@ class Waoch < Formula
     # Refuse links, special entries, escaping/duplicate paths and writable
     # metadata before tar can materialise any archive member.
     names = IO.popen(["tar", "-tzf", archive.to_s], &:read).lines.map(&:chomp).map { |name| name.sub(%r{/$}, "") }
-    odie "unsafe release archive paths" unless $?.success? && names.length.between?(1, 4096) &&
-      names.uniq.length == names.length && names.all? { |name|
-        name.match?(%r{\A[A-Za-z0-9_+./-]+\z}) && !name.start_with?("/") &&
-          name.split("/", -1).none? { |part| ["", ".", ".."].include?(part) }
-      }
+    listed = $CHILD_STATUS.success?
+    safe_names = names.all? do |name|
+      name.match?(%r{\A[A-Za-z0-9_+./-]+\z}) && !name.start_with?("/") &&
+        !name.split("/", -1).intersect?(["", ".", ".."])
+    end
+    if !listed || !names.length.between?(1, 4096) || names.uniq.length != names.length || !safe_names
+      odie "unsafe release archive paths"
+    end
     entries = IO.popen(["tar", "-tvzf", archive.to_s], &:read).lines
-    odie "unsafe release archive metadata" unless $?.success? && entries.length == names.length && entries.all? { |line|
+    listed = $CHILD_STATUS.success?
+    safe_modes = entries.all? do |line|
       mode = line[0, 10]
-      mode.match?(%r{\A[-d][rwx-]{9}\z}) && mode[5] != "w" && mode[8] != "w"
-    }
+      mode.match?(/\A[-d][rwx-]{9}\z/) && mode[5] != "w" && mode[8] != "w"
+    end
+    odie "unsafe release archive metadata" if !listed || entries.length != names.length || !safe_modes
     # The multicall-3 archive carries one executable, bin/waoch, which runs
     # the terminal app as waoch and the daemon as waoch-api; this formula
     # installs it as waoch and makes waoch-api, below. Beside it bin/ holds only
     # the Touch ID helper: any other member is not this release's.
     names.select { |name| name.start_with?("bin/") }.each do |name|
-      odie "the multicall-3 archive must not carry #{name}" unless
-        %w[bin/waoch bin/waoch-touchid bin/WaochTouchID.app].include?(name) ||
-        name.start_with?("bin/WaochTouchID.app/")
+      next if %w[bin/waoch bin/waoch-touchid bin/WaochTouchID.app].include?(name)
+      next if name.start_with?("bin/WaochTouchID.app/")
+
+      odie "the multicall-3 archive must not carry #{name}"
     end
     system "tar", "-xzpf", archive
 
     safe_entry = lambda do |path|
       stat = File.lstat(path)
-      odie "unsafe installation entry: #{path}" unless (stat.file? || stat.directory?) &&
-        [0, Process.uid].include?(stat.uid) && (stat.mode & 07022).zero? &&
-        (!stat.file? || stat.nlink == 1)
+      owned = [0, Process.uid].include?(stat.uid)
+      plain = stat.directory? || (stat.file? && stat.nlink == 1)
+      odie "unsafe installation entry: #{path}" if !owned || !plain || stat.mode.anybits?(07022)
     end
     safe_directory_path = lambda do |path, boundary = nil|
       path = Pathname.new(File.expand_path(path))
       boundary = Pathname.new(File.expand_path(boundary)) unless boundary.nil?
-      odie "installation path outside Cellar prefix" unless boundary.nil? || path.ascend.include?(boundary)
+      contained = boundary.nil? || path.ascend.include?(boundary)
+      odie "installation path outside Cellar prefix" unless contained
       # Homebrew owns the Cellar ancestry, which may deliberately be writable by
       # its admin group. Our strict custody begins at this version's prefix.
-      starts = boundary.nil? ? [path, path.exist? ? path.realpath : path] : [path]
+      starts = [path]
+      starts << path.realpath if boundary.nil? && path.exist?
       starts.each do |start|
         cursor = start
         loop do
           if cursor.symlink?
-            odie "symlinked installation directory: #{cursor}" unless
-              ["/var", "/tmp", "/etc"].include?(cursor.to_s) && cursor.lstat.uid.zero?
+            system_link = ["/var", "/tmp", "/etc"].include?(cursor.to_s) && cursor.lstat.uid.zero?
+            odie "symlinked installation directory: #{cursor}" unless system_link
           elsif cursor.exist?
             stat = cursor.lstat
-            odie "unsafe installation directory: #{cursor}" unless stat.directory? &&
-              [0, Process.uid].include?(stat.uid) && ((stat.mode & 022).zero? ||
-                (cursor != start && stat.uid.zero? && (stat.mode & 01000) != 0))
+            owned = [0, Process.uid].include?(stat.uid)
+            # Others may write only to root's sticky ancestors, such as /private/tmp.
+            sticky_ancestor = cursor != start && stat.uid.zero? && stat.mode.anybits?(01000)
+            guarded = stat.mode.nobits?(022) || sticky_ancestor
+            odie "unsafe installation directory: #{cursor}" if !stat.directory? || !owned || !guarded
           end
           break if cursor.root? || cursor == boundary
+
           cursor = cursor.parent
         end
       end
@@ -130,8 +150,8 @@ class Waoch < Formula
     # The signed manifest names the layout (scripts/releaseArtifactIdentity.ts):
     # exactly one entry, and the one this release was built with.
     layouts = File.readlines("RELEASE-IDENTITY.json").grep(/"layout"/)
-    odie "release archive does not name the multicall-3 layout" unless layouts.length == 1 &&
-      layouts.first.match?(%r{\A\s*"layout"\s*:\s*"multicall-3",?\s*\z})
+    named = layouts.length == 1 && layouts.first.match?(/\A\s*"layout"\s*:\s*"multicall-3",?\s*\z/)
+    odie "release archive does not name the multicall-3 layout" unless named
     require "find"
     odie "release notices are not a directory" unless File.directory?("THIRD-PARTY-NOTICES")
     Find.find("THIRD-PARTY-NOTICES") { |path| safe_entry.call(path) }
@@ -147,7 +167,8 @@ class Waoch < Formula
         safe_entry.call(path)
       end
       %w[Contents/Info.plist Contents/embedded.provisionprofile Contents/MacOS/waoch-touchid].each do |name|
-        odie "Touch ID bundle is incomplete" unless File.file?("#{bundle}/#{name}") && File.size?("#{bundle}/#{name}")
+        member = "#{bundle}/#{name}"
+        odie "Touch ID bundle is incomplete" if !File.file?(member) || !File.size?(member)
       end
       odie "Touch ID helper is not executable" unless File.executable?("#{bundle}/Contents/MacOS/waoch-touchid")
     elsif File.exist?(raw)
@@ -164,11 +185,11 @@ class Waoch < Formula
     # waoch-api runs the daemon role: the same file under another name, a hard
     # link in this version's Cellar prefix. Never a symlink: it would resolve
     # to waoch.
-    FileUtils.ln bin/"waoch", bin/"waoch-api"
+    ln bin/"waoch", bin/"waoch-api"
     waoch = File.lstat(bin/"waoch")
     link = File.lstat(bin/"waoch-api")
-    odie "bin/waoch-api is not the formula's hard link to bin/waoch" unless waoch.file? && link.file? &&
-      [link.dev, link.ino, link.nlink] == [waoch.dev, waoch.ino, 2]
+    linked = waoch.file? && link.file? && [link.dev, link.ino, link.nlink] == [waoch.dev, waoch.ino, 2]
+    odie "bin/waoch-api is not the formula's hard link to bin/waoch" unless linked
     if File.exist?(bundle)
       # Move the complete signed app next to the real Cellar executable. Do not
       # re-sign, flatten or chmod its resources or embedded provisioning profile.
