@@ -1,31 +1,31 @@
 class Waoch < Formula
   desc "Self-custody crypto wallet for the terminal (native Blood binary)"
   homepage "https://waoch.com"
-  version "0.20.2"
+  version "0.20.3"
   license "FSL-1.1-ALv2"
 
   depends_on "minisign" => :build
 
   on_macos do
     on_arm do
-      url "https://releases.r5n.dev/waoch/v0.20.2/waoch-darwin-arm64.tar.gz", using: :nounzip
-      sha256 "8e1a6e41e6ad14d7d074462e60b56fb3fd4642ffd2b321c0caf48f32006a8e14"
+      url "https://releases.r5n.dev/waoch/v0.20.3/waoch-darwin-arm64.tar.gz", using: :nounzip
+      sha256 "58025f22ec9dad140b211ce18a59d233d3090401be673986a86a2e1384511888"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.20.2/waoch-darwin-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "5478cd92071eb903faa2a2c6b128cedc8849cf02c570f22694b542c0d1842fd5"
+        url "https://releases.r5n.dev/waoch/v0.20.3/waoch-darwin-arm64.tar.gz.minisig", using: :nounzip
+        sha256 "ff63a73ce91a72644c1de811e932037a0bf96856b03438adab7194f41382aab1"
       end
     end
   end
 
   on_linux do
     on_intel do
-      url "https://releases.r5n.dev/waoch/v0.20.2/waoch-linux-x64.tar.gz", using: :nounzip
-      sha256 "8e1a6e41e6ad14d7d074462e60b56fb3fd4642ffd2b321c0caf48f32006a8e14"
+      url "https://releases.r5n.dev/waoch/v0.20.3/waoch-linux-x64.tar.gz", using: :nounzip
+      sha256 "58025f22ec9dad140b211ce18a59d233d3090401be673986a86a2e1384511888"
 
       resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.20.2/waoch-linux-x64.tar.gz.minisig", using: :nounzip
-        sha256 "5478cd92071eb903faa2a2c6b128cedc8849cf02c570f22694b542c0d1842fd5"
+        url "https://releases.r5n.dev/waoch/v0.20.3/waoch-linux-x64.tar.gz.minisig", using: :nounzip
+        sha256 "ff63a73ce91a72644c1de811e932037a0bf96856b03438adab7194f41382aab1"
       end
     end
   end
