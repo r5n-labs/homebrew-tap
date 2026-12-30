@@ -1,0 +1,38 @@
+# Temporary: goes before the pull request opens.
+name: Trial of an upgrade
+
+on:
+  push:
+    branches: [ci/upgrade-running-cask]
+
+permissions:
+  contents: read
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  trial:
+    name: ${{ matrix.from }} to ${{ matrix.to }}, login ${{ matrix.login }}, window ${{ matrix.window }}
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { from: alpha.1, to: alpha.3, login: "no", window: "no" }
+          - { from: alpha.1, to: alpha.3, login: "yes", window: "no" }
+          - { from: alpha.1, to: alpha.3, login: "no", window: "yes" }
+          - { from: alpha.3, to: pretended, login: "no", window: "no" }
+          - { from: alpha.3, to: pretended, login: "yes", window: "no" }
+          - { from: alpha.3, to: pretended, login: "no", window: "yes" }
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+      - run: cp -R .github/trial "$RUNNER_TEMP/trial" && chmod +x "$RUNNER_TEMP"/trial/*.sh
+      - run: '"$RUNNER_TEMP/trial/trial.sh" "$FROM" "$TO" "$LOGIN" "$WINDOW"'
+        env:
+          FROM: ${{ matrix.from }}
+          TO: ${{ matrix.to }}
+          LOGIN: ${{ matrix.login }}
+          WINDOW: ${{ matrix.window }}
