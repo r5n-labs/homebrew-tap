@@ -4,7 +4,7 @@ Homebrew packages for r5n-labs projects.
 
 | Package | What it is | Install | Platforms |
 | --- | --- | --- | --- |
-| [waoch](https://waoch.com) | Self-custody crypto wallet for the terminal | `brew install r5n-labs/tap/waoch` | macOS and Linux, arm64 and x64 |
+| [waoch](https://waoch.com) | Self-custody crypto wallet for the terminal | `brew install r5n-labs/tap/waoch` | macOS, arm64 |
 | [invoicy](https://r5n.dev) | Local-first invoicing for Polish sole proprietors | `brew install --cask r5n-labs/tap/invoicy` | macOS 13 or later, arm64 |
 | [hestia](https://r5n.dev/hestia/) | Cleaner and resource monitor for developers, an alpha without any warranty | `brew install --cask r5n-labs/tap/hestia` | macOS 15 or later, arm64 |
 
