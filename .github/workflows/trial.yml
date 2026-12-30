@@ -8,73 +8,259 @@ on:
 permissions:
   contents: read
 
-env:
-  HOMEBREW_NO_AUTO_UPDATE: "1"
-  HOMEBREW_NO_INSTALL_CLEANUP: "1"
-
 defaults:
   run:
     shell: bash
 
-jobs:
-  trial:
-    name: ${{ matrix.from }} to ${{ matrix.to }}, login ${{ matrix.login }}, window ${{ matrix.window }}
-    runs-on: macos-26
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { from: alpha.1, to: alpha.3, login: "booted", window: "no" }
-          - { from: alpha.3, to: pretended, login: "booted", window: "yes" }
-          - { from: alpha.1, to: alpha.3, login: "no", window: "yes" }
-    steps:
-      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
-      - run: cp -R .github/trial "$RUNNER_TEMP/trial" && chmod +x "$RUNNER_TEMP"/trial/*.sh
-      - run: '"$RUNNER_TEMP/trial/trial.sh" "$FROM" "$TO" "$LOGIN" "$WINDOW"'
-        env:
-          FROM: ${{ matrix.from }}
-          TO: ${{ matrix.to }}
-          LOGIN: ${{ matrix.login }}
-          WINDOW: ${{ matrix.window }}
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
-  other:
-    name: ${{ matrix.cask }} as it is
-    runs-on: macos-26
-    timeout-minutes: 15
+jobs:
+  cask:
+    name: ${{ matrix.cask }} (macos-26)
     strategy:
       fail-fast: false
       matrix:
         cask: [hestia, invoicy]
+    runs-on: macos-26
+    timeout-minutes: 20
     env:
       CASK: ${{ github.repository_owner }}/tap/${{ matrix.cask }}
       FILE: Casks/${{ matrix.cask }}.rb
+      # A jq filter for `brew info --json=v2`: where the cask puts its apps.
+      APPS: '.casks[0].artifacts[] | select(.app) | .target // "/Applications/\(.app[0])"'
     steps:
       - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
-      - name: See what it takes
+
+      # Homebrew compares the download with the cask's SHA-256 here.
+      - name: Download
+        run: brew fetch --cask "$CASK"
+
+      - name: Verify the disk image's signature and notarisation
         run: |
-          set -uo pipefail
+          set -euo pipefail
+          installer=$(brew --cache --cask "$CASK")
+          if [[ "$installer" != *.dmg ]]; then
+            echo "::notice::$CASK is not a disk image; only the installed app is verified"
+            exit 0
+          fi
+          codesign --verify --strict --verbose=2 "$installer"
+          spctl --assess --type open --context context:primary-signature --verbose=4 "$installer"
+          xcrun stapler validate "$installer"
+
+      - name: Install
+        run: brew install --cask "$CASK"
+
+      - name: Verify the installed app's signature and notarisation
+        run: |
+          set -euo pipefail
+          brew info --json=v2 --cask "$CASK" | jq -r "$APPS" > "$RUNNER_TEMP/apps"
+          while IFS= read -r app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            spctl --assess --type execute --verbose=4 "$app"
+            hash=$(codesign --display --verbose=4 "$app" 2>&1 | sed -n 's/^CDHash=//p')
+            printf '%s\t%s\n' "$hash" "$app" >> "$RUNNER_TEMP/new-apps" # to know it again after an upgrade
+          done < "$RUNNER_TEMP/apps"
+
+      - name: Uninstall
+        run: brew uninstall --cask "$CASK"
+
+      # The way an update reaches people: over the version they have, while it runs.
+      - name: Find the version before
+        id: before
+        run: |
+          set -euo pipefail
           version() { sed -n 's/^ *version "\(.*\)"$/\1/p'; }
-          now=$(version < "$FILE"); echo "now $now"
-          git log --first-parent --format='%h %s' -- "$FILE"
+          new=$(version < "$FILE")
+          # First parents only: what this tap has published, not what a branch tried on the way.
           for commit in $(git log --first-parent --diff-filter=AM --format=%H -- "$FILE"); do
-            before=$(git show "$commit:$FILE" | version)
-            [[ "$before" != "$now" ]] && break
+            old=$(git show "$commit:$FILE" | version)
+            [[ "$old" != "$new" ]] || continue
+            echo "$old, from $commit, is to become $new"
+            echo "commit=$commit" >> "$GITHUB_OUTPUT"
+            exit 0
           done
-          echo "before $before ($commit)"
-          git show "$commit:$FILE" > "$FILE"
-          brew install --cask "$CASK" 2>&1 | head -12
-          git checkout -- "$FILE"; git status --short
-          brew info --json=v2 --cask "$CASK" | jq '.casks[0] | {version, installed, artifacts, auto_updates}'
-          app=$(brew info --json=v2 --cask "$CASK" | jq -r '.casks[0].artifacts[] | select(.app) | .target // "/Applications/\(.app[0])"')
-          defaults read "$app/Contents/Info" CFBundleIdentifier
-          xattr -dr com.apple.quarantine "$app"
-          perl -e 'alarm 60; exec @ARGV' open "$app"; echo "open ends with $?"; sleep 10
-          ps -axo pid=,ppid=,comm= | grep -F "$app/"
-          perl -e 'alarm 200; exec @ARGV' brew upgrade --cask "$CASK" 2>&1 | head -30
+          echo "::notice file=$FILE::There is no version before $new, so no upgrade is tried"
+
+      - name: Install the version before and open it
+        if: steps.before.outputs.commit
+        timeout-minutes: 5
+        env:
+          COMMIT: ${{ steps.before.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git show "$COMMIT:$FILE" > "$FILE"
+          brew install --cask "$CASK"
+          brew info --json=v2 --cask "$CASK" > "$RUNNER_TEMP/old.json"
+          git checkout -- "$FILE"
+          jq -r "$APPS" "$RUNNER_TEMP/old.json" > "$RUNNER_TEMP/old-apps"
+          while IFS= read -r app; do
+            # macOS asks a person before it opens a download, and nobody is here to answer. Without
+            # this mark it doesn't ask, and Homebrew lets the new version open like the old one.
+            xattr -dr com.apple.quarantine "$app"
+            open "$app"
+          done < "$RUNNER_TEMP/old-apps"
           sleep 10
-          echo "--- after"
-          ps -axo pid=,ppid=,comm= | grep -F "$app/"
-          for p in $(pgrep -f "$app/Contents"); do lsof -a -p "$p" -d txt -Fn | grep -F .app/Contents/MacOS; done
-          xattr -p com.apple.quarantine "$app"; brew list --cask --versions
-          codesign --verify --deep --strict --verbose=1 "$app"; ls ~/Library/Logs/DiagnosticReports
+          ps -axo pid=,comm= | grep -F -f "$RUNNER_TEMP/old-apps" | tee "$RUNNER_TEMP/old-processes" ||
+            echo "::warning file=$FILE::The version before isn't running, so this upgrade shows less"
+
+      - name: Upgrade it while it runs
+        if: steps.before.outputs.commit
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          status=0
+          error() { echo "::error file=$FILE::$1"; status=1; }
+
+          brew upgrade --cask "$CASK"
+          sleep 10
+
+          brew info --json=v2 --cask "$CASK" | jq -e '.casks[0] | .installed == .version' > /dev/null ||
+            error "Homebrew doesn't count the new version as installed"
+          while IFS=$'\t' read -r hash app; do
+            codesign --verify --deep --strict --verbose=2 "$app" || error "$app is damaged"
+            [[ "$(codesign --display --verbose=4 "$app" 2>&1)" == *"CDHash=$hash"* ]] ||
+              error "$app isn't the new version"
+          done < "$RUNNER_TEMP/new-apps"
+
+          ps -axo pid=,comm= | grep -F -f "$RUNNER_TEMP/old-apps" | tee "$RUNNER_TEMP/processes" || true
+          left=$(grep -Fx -f "$RUNNER_TEMP/old-processes" "$RUNNER_TEMP/processes" || true)
+          opened=$(grep -vFx -f "$RUNNER_TEMP/old-processes" "$RUNNER_TEMP/processes" || true)
+          # Homebrew goes by the cask that the old version came with, and opens again what it has quit.
+          if jq -e 'any(.casks[0].artifacts[].uninstall[]?; has("quit"))' "$RUNNER_TEMP/old.json" > /dev/null; then
+            [[ -z "$left" ]] || error "The old version still runs"
+            [[ -n "$opened" || ! -s "$RUNNER_TEMP/old-processes" ]] || error "The new version wasn't opened again"
+          elif [[ -n "$left" ]]; then
+            echo "::warning file=$FILE::The old version runs on, because its cask has no 'uninstall quit:'"
+          fi
+          exit "$status"
+
+  cask-left-open:
+    name: ${{ matrix.cask }} (macos-26), left open
+    strategy:
+      fail-fast: false
+      matrix:
+        cask: [hestia]
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_UPGRADE_QUIT_CASKS: "1"
+      CASK: ${{ github.repository_owner }}/tap/${{ matrix.cask }}
+      FILE: Casks/${{ matrix.cask }}.rb
+      # A jq filter for `brew info --json=v2`: where the cask puts its apps.
+      APPS: '.casks[0].artifacts[] | select(.app) | .target // "/Applications/\(.app[0])"'
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+
+      # Homebrew compares the download with the cask's SHA-256 here.
+      - name: Download
+        run: brew fetch --cask "$CASK"
+
+      - name: Verify the disk image's signature and notarisation
+        run: |
+          set -euo pipefail
+          installer=$(brew --cache --cask "$CASK")
+          if [[ "$installer" != *.dmg ]]; then
+            echo "::notice::$CASK is not a disk image; only the installed app is verified"
+            exit 0
+          fi
+          codesign --verify --strict --verbose=2 "$installer"
+          spctl --assess --type open --context context:primary-signature --verbose=4 "$installer"
+          xcrun stapler validate "$installer"
+
+      - name: Install
+        run: brew install --cask "$CASK"
+
+      - name: Verify the installed app's signature and notarisation
+        run: |
+          set -euo pipefail
+          brew info --json=v2 --cask "$CASK" | jq -r "$APPS" > "$RUNNER_TEMP/apps"
+          while IFS= read -r app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            spctl --assess --type execute --verbose=4 "$app"
+            hash=$(codesign --display --verbose=4 "$app" 2>&1 | sed -n 's/^CDHash=//p')
+            printf '%s\t%s\n' "$hash" "$app" >> "$RUNNER_TEMP/new-apps" # to know it again after an upgrade
+          done < "$RUNNER_TEMP/apps"
+
+      - name: Uninstall
+        run: brew uninstall --cask "$CASK"
+
+      # The way an update reaches people: over the version they have, while it runs.
+      - name: Find the version before
+        id: before
+        run: |
+          set -euo pipefail
+          version() { sed -n 's/^ *version "\(.*\)"$/\1/p'; }
+          new=$(version < "$FILE")
+          # First parents only: what this tap has published, not what a branch tried on the way.
+          for commit in $(git log --first-parent --diff-filter=AM --format=%H -- "$FILE"); do
+            old=$(git show "$commit:$FILE" | version)
+            [[ "$old" != "$new" ]] || continue
+            echo "$old, from $commit, is to become $new"
+            echo "commit=$commit" >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+          echo "::notice file=$FILE::There is no version before $new, so no upgrade is tried"
+
+      - name: Install the version before and open it
+        if: steps.before.outputs.commit
+        timeout-minutes: 5
+        env:
+          COMMIT: ${{ steps.before.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git show "$COMMIT:$FILE" > "$FILE"
+          brew install --cask "$CASK"
+          brew info --json=v2 --cask "$CASK" > "$RUNNER_TEMP/old.json"
+          git checkout -- "$FILE"
+          jq -r "$APPS" "$RUNNER_TEMP/old.json" > "$RUNNER_TEMP/old-apps"
+          while IFS= read -r app; do
+            # macOS asks a person before it opens a download, and nobody is here to answer. Without
+            # this mark it doesn't ask, and Homebrew lets the new version open like the old one.
+            xattr -dr com.apple.quarantine "$app"
+            open "$app"
+          done < "$RUNNER_TEMP/old-apps"
+          sleep 10
+          ps -axo pid=,comm= | grep -F -f "$RUNNER_TEMP/old-apps" | tee "$RUNNER_TEMP/old-processes" ||
+            echo "::warning file=$FILE::The version before isn't running, so this upgrade shows less"
+
+      - name: Upgrade it while it runs
+        if: steps.before.outputs.commit
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          status=0
+          error() { echo "::error file=$FILE::$1"; status=1; }
+
+          brew upgrade --cask "$CASK"
+          sleep 10
+
+          brew info --json=v2 --cask "$CASK" | jq -e '.casks[0] | .installed == .version' > /dev/null ||
+            error "Homebrew doesn't count the new version as installed"
+          while IFS=$'\t' read -r hash app; do
+            codesign --verify --deep --strict --verbose=2 "$app" || error "$app is damaged"
+            [[ "$(codesign --display --verbose=4 "$app" 2>&1)" == *"CDHash=$hash"* ]] ||
+              error "$app isn't the new version"
+          done < "$RUNNER_TEMP/new-apps"
+
+          ps -axo pid=,comm= | grep -F -f "$RUNNER_TEMP/old-apps" | tee "$RUNNER_TEMP/processes" || true
+          left=$(grep -Fx -f "$RUNNER_TEMP/old-processes" "$RUNNER_TEMP/processes" || true)
+          opened=$(grep -vFx -f "$RUNNER_TEMP/old-processes" "$RUNNER_TEMP/processes" || true)
+          # Homebrew goes by the cask that the old version came with, and opens again what it has quit.
+          if jq -e 'any(.casks[0].artifacts[].uninstall[]?; has("quit"))' "$RUNNER_TEMP/old.json" > /dev/null; then
+            [[ -z "$left" ]] || error "The old version still runs"
+            [[ -n "$opened" || ! -s "$RUNNER_TEMP/old-processes" ]] || error "The new version wasn't opened again"
+          elif [[ -n "$left" ]]; then
+            echo "::warning file=$FILE::The old version runs on, because its cask has no 'uninstall quit:'"
+          fi
+          exit "$status"
+
+  fallback:
+    name: Homebrew doesn't quit Hestia
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+      - run: cp -R .github/trial "$RUNNER_TEMP/trial" && chmod +x "$RUNNER_TEMP"/trial/*.sh
+      - run: '"$RUNNER_TEMP/trial/fallback.sh"'
