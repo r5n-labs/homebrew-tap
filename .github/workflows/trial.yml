@@ -12,6 +12,10 @@ env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   trial:
     name: ${{ matrix.from }} to ${{ matrix.to }}, login ${{ matrix.login }}, window ${{ matrix.window }}
@@ -21,12 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { from: alpha.1, to: alpha.3, login: "no", window: "no" }
-          - { from: alpha.1, to: alpha.3, login: "yes", window: "no" }
+          - { from: alpha.1, to: alpha.3, login: "booted", window: "no" }
+          - { from: alpha.3, to: pretended, login: "booted", window: "yes" }
           - { from: alpha.1, to: alpha.3, login: "no", window: "yes" }
-          - { from: alpha.3, to: pretended, login: "no", window: "no" }
-          - { from: alpha.3, to: pretended, login: "yes", window: "no" }
-          - { from: alpha.3, to: pretended, login: "no", window: "yes" }
     steps:
       - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
       - run: cp -R .github/trial "$RUNNER_TEMP/trial" && chmod +x "$RUNNER_TEMP"/trial/*.sh
@@ -36,3 +37,44 @@ jobs:
           TO: ${{ matrix.to }}
           LOGIN: ${{ matrix.login }}
           WINDOW: ${{ matrix.window }}
+
+  other:
+    name: ${{ matrix.cask }} as it is
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        cask: [hestia, invoicy]
+    env:
+      CASK: ${{ github.repository_owner }}/tap/${{ matrix.cask }}
+      FILE: Casks/${{ matrix.cask }}.rb
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+      - name: See what it takes
+        run: |
+          set -uo pipefail
+          version() { sed -n 's/^ *version "\(.*\)"$/\1/p'; }
+          now=$(version < "$FILE"); echo "now $now"
+          git log --first-parent --format='%h %s' -- "$FILE"
+          for commit in $(git log --first-parent --diff-filter=AM --format=%H -- "$FILE"); do
+            before=$(git show "$commit:$FILE" | version)
+            [[ "$before" != "$now" ]] && break
+          done
+          echo "before $before ($commit)"
+          git show "$commit:$FILE" > "$FILE"
+          brew install --cask "$CASK" 2>&1 | head -12
+          git checkout -- "$FILE"; git status --short
+          brew info --json=v2 --cask "$CASK" | jq '.casks[0] | {version, installed, artifacts, auto_updates}'
+          app=$(brew info --json=v2 --cask "$CASK" | jq -r '.casks[0].artifacts[] | select(.app) | .target // "/Applications/\(.app[0])"')
+          defaults read "$app/Contents/Info" CFBundleIdentifier
+          xattr -dr com.apple.quarantine "$app"
+          perl -e 'alarm 60; exec @ARGV' open "$app"; echo "open ends with $?"; sleep 10
+          ps -axo pid=,ppid=,comm= | grep -F "$app/"
+          perl -e 'alarm 200; exec @ARGV' brew upgrade --cask "$CASK" 2>&1 | head -30
+          sleep 10
+          echo "--- after"
+          ps -axo pid=,ppid=,comm= | grep -F "$app/"
+          for p in $(pgrep -f "$app/Contents"); do lsof -a -p "$p" -d txt -Fn | grep -F .app/Contents/MacOS; done
+          xattr -p com.apple.quarantine "$app"; brew list --cask --versions
+          codesign --verify --deep --strict --verbose=1 "$app"; ls ~/Library/Logs/DiagnosticReports

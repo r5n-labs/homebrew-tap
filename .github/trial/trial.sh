@@ -31,6 +31,7 @@ facts() {
   echo "--- hestia history"; limit 60 hestia history --no-color
   echo "--- hestia login"; limit 60 hestia login --no-color
   echo "--- hestia doctor"; limit 60 hestia doctor --no-color
+  echo "--- what macOS keeps about the login items"; sudo sfltool dumpbtm 2>/dev/null | grep -B3 -A14 "Name: *.*[Hh]estia" | grep -E "Name|Type|Disposition|Identifier|URL|Generation" 
   echo "--- data"; ls -la "$data"
   echo "--- app"; ls -ld "$app"; xattr -l "$app" | head; ls -la "$(brew --prefix)/Caskroom/hestia"
 }
@@ -45,8 +46,16 @@ say "open it, as somebody who has pressed Open in the question macOS asks about 
 flags=$(xattr -p com.apple.quarantine "$app"); first=${flags%%;*}
 find "$app" ! -type l -exec xattr -w com.apple.quarantine "$(printf "%04x" $((0x$first | 0x40)));${flags#*;}" {} +
 xattr -p com.apple.quarantine "$app"
+mkdir -p -m 700 "$data"; touch "$data/greeted"   # as somebody who has seen the welcome
 limit 60 open "$app"; echo "open ends with $?"; sleep 12
 [[ $login == yes ]] && { say "hestia login on"; limit 60 hestia login on; echo "ends with $?"; sleep 6; }
+if [[ $login == booted ]]; then
+  say "as after a real login: macOS runs the service, then the app opens"
+  limit 60 hestia login on; sleep 5
+  osascript -e "quit app id \"dev.r5n.hestia\""; sleep 4; echo "--- after quitting"; procs; launchctl list | grep -i hestia
+  launchctl kickstart "gui/$UID/dev.r5n.hestia.agent"; sleep 4; limit 60 open -g "$app"; sleep 8
+  echo "--- opened again"; procs; launchctl list | grep -i hestia
+fi
 [[ $window == yes ]] && { say "hestia open"; limit 60 hestia open; echo "ends with $?"; sleep 4; }
 
 say "write some data"
@@ -54,7 +63,7 @@ mkdir -p "$HOME/trial/shop/node_modules/x" "$HOME/trial/keep"
 echo '{"name":"shop","dependencies":{"x":"1"}}' > "$HOME/trial/shop/package.json"
 head -c 3000000 /dev/zero > "$HOME/trial/shop/node_modules/x/big"
 find "$HOME/trial" -exec touch -t 202601010000 {} +
-limit 60 hestia level clean_logs show; limit 60 hestia ignore "$HOME/trial/keep"
+limit 60 hestia level clean_caches show; limit 60 hestia ignore "$HOME/trial/keep"
 limit 60 hestia purge "$HOME/trial" --trash --yes
 say "before the upgrade"; facts
 cp -p "$data/config.toml" "$T/config.before" 2>/dev/null
@@ -77,7 +86,19 @@ limit 30 osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); ObjC.import("F
   var l = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)));
   l.map(function (w) { return w.kCGWindowOwnerName + " | " + (w.kCGWindowName || "") + " | layer " + w.kCGWindowLayer + " | " + w.kCGWindowBounds.Width + "x" + w.kCGWindowBounds.Height }).join("\n")'
 say "what macOS says about permissions"
-log show --start "$start_time" --style compact --predicate 'subsystem == "com.apple.TCC" AND (eventMessage CONTAINS "r5n" OR eventMessage CONTAINS "AppleEvents")' 2>/dev/null | cut -c1-420 | tail -40
+log show --start "$start_time" --style compact --predicate 'subsystem == "com.apple.TCC" AND (eventMessage CONTAINS "r5n" OR eventMessage CONTAINS "AppleEvents")' 2>/dev/null | cut -c1-420 | grep -E "Quitting|osascript|TextEdit|AppleEvents" | head -40
 say "Hestia's own log"; for f in "$HOME/Library/Logs/dev.r5n.hestia/"*; do echo "--- $f"; tail -40 "$f"; done
 say "crash reports"; ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i hestia
+if [[ $login != no ]]; then
+  say "what the notes advise: off and on once"
+  limit 60 hestia login off; echo "off ends with $?"; sleep 3; procs; launchctl list | grep -i hestia
+  limit 60 hestia login on; echo "on ends with $?"; sleep 5; procs; launchctl list | grep -i hestia; limit 60 hestia login
+  sudo sfltool dumpbtm 2>/dev/null | grep -B3 -A14 "Name: *.*[Hh]estia" | grep -E "Name|Type|Disposition|Identifier|URL|Generation"
+  limit 60 hestia doctor --no-color | grep -E "Service|Open at login"
+fi
+say "to compare: another request to another app, which does need a permission"
+mark=$(date "+%Y-%m-%d %H:%M:%S"); open -g -a TextEdit; sleep 3
+limit 15 osascript -e "tell application id \"com.apple.TextEdit\" to count documents"; echo "ends with $?"
+osascript -l JavaScript -e "Application(\"com.apple.TextEdit\").quit()"; echo "quit ends with $?"; sleep 1; pgrep -l TextEdit
+log show --start "$mark" --style compact --predicate "subsystem == \"com.apple.TCC\" AND eventMessage CONTAINS \"AppleEvents\"" 2>/dev/null | cut -c1-330 | head -20
 exit 0
