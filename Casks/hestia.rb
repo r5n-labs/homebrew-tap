@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 cask "hestia" do
-  version "0.1.0-alpha.1"
-  sha256 "64fdb4478270e86459b2f2ffdeb45429c1c58a5fac9216793bbfcb050f363797"
+  version "0.1.0-alpha.3"
+  sha256 "df4773e8f53e1489e425e25bdb8cd729423c05c29bd2a2ee43d7631349601cfa"
 
   url "https://releases.r5n.dev/hestia/Hestia-#{version}-macos-arm64.dmg"
   name "Hestia"
@@ -38,6 +38,9 @@ cask "hestia" do
     Hestia sits in the menu bar and has no icon in the Dock.
     If "Open at login" is on, switch it off and on once after each upgrade:
       hestia login off && hestia login on
+
+    Don't go back to an older alpha afterwards: it can't write to the newer
+    database, and does nothing by itself.
 
     Before you uninstall, take Hestia out of the login items. Once it is gone,
     it can't do that any more:
