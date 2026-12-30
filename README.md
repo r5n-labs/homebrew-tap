@@ -25,7 +25,8 @@ is no need to run `brew tap` first.
   have that copy already, quit Hestia and move it to the Trash before you install
   with Homebrew. If brew says after an upgrade that Hestia did not quit, quit it
   yourself and open it again. If "Open at login" is on, switch it off and on once
-  after each upgrade.
+  after each upgrade. Don't go back to an older alpha afterwards: it can't write
+  to the newer database, and does nothing by itself.
 
   Before `brew uninstall --cask hestia`, run `hestia login off`: once Hestia is
   gone, it can't take itself out of the login items any more. Settings and
