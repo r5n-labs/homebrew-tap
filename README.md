@@ -53,5 +53,8 @@ overwrites it.
 
 [`ci.yml`](.github/workflows/ci.yml) is the only workflow. It lints the whole
 tap, then installs and tests each changed package on every platform it supports.
-A new package needs no workflow of its own, only downloads under
-`https://releases.r5n.dev/<package>/` with a SHA-256 pin.
+A cask is also upgraded from the version before while its app runs. A new package
+needs no workflow of its own, only downloads under
+`https://releases.r5n.dev/<package>/` with a SHA-256 pin. The cask of an app that
+is to make way for its update needs `uninstall quit:` with the app's bundle ID:
+without it the old version runs on until somebody quits it.
