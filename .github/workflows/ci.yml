@@ -223,7 +223,8 @@ jobs:
             open "$app"
           done < "$RUNNER_TEMP/old-apps"
           sleep 10
-          ps -axo pid=,comm= | grep -F -f "$RUNNER_TEMP/old-apps" | tee "$RUNNER_TEMP/old-processes" ||
+          ps -axo pid=,comm= > "$RUNNER_TEMP/processes"
+          grep -F -f "$RUNNER_TEMP/old-apps" "$RUNNER_TEMP/processes" | tee "$RUNNER_TEMP/old-processes" ||
             echo "::warning file=$FILE::The version before isn't running, so this upgrade shows less"
 
       - name: Upgrade it while it runs
@@ -245,9 +246,11 @@ jobs:
               error "$app isn't the new version"
           done < "$RUNNER_TEMP/new-apps"
 
-          ps -axo pid=,comm= | grep -F -f "$RUNNER_TEMP/old-apps" | tee "$RUNNER_TEMP/processes" || true
+          ps -axo pid=,comm= > "$RUNNER_TEMP/processes"
           left=$(grep -Fx -f "$RUNNER_TEMP/old-processes" "$RUNNER_TEMP/processes" || true)
-          opened=$(grep -vFx -f "$RUNNER_TEMP/old-processes" "$RUNNER_TEMP/processes" || true)
+          opened=$(grep -F -f "$RUNNER_TEMP/old-apps" "$RUNNER_TEMP/processes" |
+            grep -vFx -f "$RUNNER_TEMP/old-processes" || true)
+          printf 'Left of the old version:\n%s\nOpened since:\n%s\n' "${left:-none}" "${opened:-none}"
           # Homebrew goes by the cask that the old version came with, and opens again what it has quit.
           if jq -e 'any(.casks[0].artifacts[].uninstall[]?; has("quit"))' "$RUNNER_TEMP/old.json" > /dev/null; then
             [[ -z "$left" ]] || error "The old version still runs"
