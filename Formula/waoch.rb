@@ -1,40 +1,27 @@
 class Waoch < Formula
   desc "Self-custody crypto wallet for the terminal (native Blood binary)"
   homepage "https://waoch.com"
+  url "https://releases.r5n.dev/waoch/v0.20.3/waoch-darwin-arm64.tar.gz", using: :nounzip
   version "0.20.3"
+  sha256 "58025f22ec9dad140b211ce18a59d233d3090401be673986a86a2e1384511888"
   license "FSL-1.1-ALv2"
 
   depends_on "minisign" => :build
+  depends_on arch: :arm64
+  depends_on "libsodium"
+  depends_on :macos
+  depends_on "openssl@4"
 
-  on_macos do
-    on_arm do
-      url "https://releases.r5n.dev/waoch/v0.20.3/waoch-darwin-arm64.tar.gz", using: :nounzip
-      sha256 "58025f22ec9dad140b211ce18a59d233d3090401be673986a86a2e1384511888"
-
-      resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.20.3/waoch-darwin-arm64.tar.gz.minisig", using: :nounzip
-        sha256 "ff63a73ce91a72644c1de811e932037a0bf96856b03438adab7194f41382aab1"
-      end
-    end
-  end
-
-  on_linux do
-    on_intel do
-      url "https://releases.r5n.dev/waoch/v0.20.3/waoch-linux-x64.tar.gz", using: :nounzip
-      sha256 "58025f22ec9dad140b211ce18a59d233d3090401be673986a86a2e1384511888"
-
-      resource "release-signature" do
-        url "https://releases.r5n.dev/waoch/v0.20.3/waoch-linux-x64.tar.gz.minisig", using: :nounzip
-        sha256 "ff63a73ce91a72644c1de811e932037a0bf96856b03438adab7194f41382aab1"
-      end
-    end
+  resource "release-signature" do
+    url "https://releases.r5n.dev/waoch/v0.20.3/waoch-darwin-arm64.tar.gz.minisig", using: :nounzip
+    sha256 "ff63a73ce91a72644c1de811e932037a0bf96856b03438adab7194f41382aab1"
   end
 
   def install
     File.umask(0022)
-    archive = OS.mac? ? "waoch-darwin-arm64.tar.gz" : "waoch-linux-x64.tar.gz"
+    archive = "waoch-darwin-arm64.tar.gz"
     resource("release-signature").stage(buildpath)
-    system Formula["minisign"].opt_bin/"minisign", "-V",
+    system formula_opt_bin("minisign")/"minisign", "-V",
            "-m", buildpath/archive,
            "-x", buildpath/"#{archive}.minisig",
            "-P", "RWS2NEa30Rmk0m4rvEJRhcel7J/TZhybn4Zof9yM3HGHqdpDR8c7sm+g"
@@ -51,6 +38,7 @@ class Waoch < Formula
   end
 
   test do
-    assert_match "waoch", shell_output("#{bin}/waoch --help")
+    # One frame of the app, without starting the daemon.
+    assert_match "WAOCH", shell_output("#{bin}/waoch --snapshot")
   end
 end
