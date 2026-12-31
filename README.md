@@ -4,7 +4,7 @@ Homebrew packages for r5n-labs projects.
 
 | Package | What it is | Install | Platforms |
 | --- | --- | --- | --- |
-| [waoch](https://waoch.com) | Self-custody crypto wallet for the terminal | `brew install r5n-labs/tap/waoch` | macOS and Linux, arm64 and x64 |
+| [waoch](https://waoch.com) | Self-custody crypto wallet for the terminal | `brew install r5n-labs/tap/waoch` | macOS, arm64 |
 | [invoicy](https://r5n.dev) | Local-first invoicing for Polish sole proprietors | `brew install --cask r5n-labs/tap/invoicy` | macOS 13 or later, arm64 |
 | [hestia](https://r5n.dev/hestia/) | Cleaner and resource monitor for developers, an alpha without any warranty | `brew install --cask r5n-labs/tap/hestia` | macOS 15 or later, arm64 |
 
@@ -14,8 +14,9 @@ is no need to run `brew tap` first.
 
 ## After installing
 
-- **waoch:** run `waoch`. Its first start offers to run the daemon with
-  `brew services`.
+- **waoch:** run `waoch`. It starts its daemon and stops it when you quit. To
+  keep the daemon running, also after you log in again, use
+  `brew services start waoch`.
 - **invoicy:** open Invoicy from Applications. Without Homebrew, use the
   [signed installer](https://releases.r5n.dev/invoicy/Invoicy-macos-arm64.dmg),
   which updates itself.
@@ -40,10 +41,13 @@ is no need to run `brew tap` first.
 ```bash
 brew update
 brew upgrade waoch
-brew services restart waoch   # the app and its daemon must run the same version
 brew upgrade --cask invoicy
 brew upgrade --cask hestia
 ```
+
+If you keep waoch's daemon running with `brew services`, run
+`brew services restart waoch` after each upgrade: the app and its daemon must
+run the same version.
 
 ## Maintenance
 
