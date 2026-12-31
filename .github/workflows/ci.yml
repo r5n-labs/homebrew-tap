@@ -194,15 +194,28 @@ jobs:
           set -euo pipefail
           version() { sed -n 's/^ *version "\(.*\)"$/\1/p'; }
           new=$(version < "$FILE")
+          before=
           # First parents only: what this tap has published, not what a branch tried on the way.
           for commit in $(git log --first-parent --diff-filter=AM --format=%H -- "$FILE"); do
             old=$(git show "$commit:$FILE" | version)
-            [[ "$old" != "$new" ]] || continue
-            echo "$old, from $commit, is to become $new"
-            echo "commit=$commit" >> "$GITHUB_OUTPUT"
-            exit 0
+            [[ "$old" == "$new" ]] || { before=$commit; break; }
           done
-          echo "::notice file=$FILE::There is no version before $new, so no upgrade is tried"
+          if [[ -z "$before" ]]; then
+            echo "::notice file=$FILE::There is no version before $new, so no upgrade is tried"
+            exit 0
+          fi
+          echo "$old, from $before, is to become $new"
+
+          # A version that was withdrawn mustn't stop the one that mends it.
+          git show "$before:$FILE" > "$FILE"
+          url=$(brew info --json=v2 --cask "$CASK" | jq -r '.casks[0].url')
+          git checkout -- "$FILE"
+          answer=$(curl --silent --show-error --head --location --retry 3 --output /dev/null --write-out '%{http_code}' "$url")
+          if [[ "$answer" == 404 ]]; then
+            echo "::notice file=$FILE::$old can't be downloaded any more, so no upgrade from it is tried"
+            exit 0
+          fi
+          echo "commit=$before" >> "$GITHUB_OUTPUT"
 
       - name: Install the version before and open it
         if: steps.before.outputs.commit
@@ -221,8 +234,13 @@ jobs:
             # this mark it doesn't ask, and Homebrew lets the new version open like the old one.
             xattr -dr com.apple.quarantine "$app"
             open "$app"
+            for _ in {1..60}; do
+              ps -axo comm= > "$RUNNER_TEMP/processes"
+              if grep -qF "$app/" "$RUNNER_TEMP/processes"; then break; fi
+              sleep 1
+            done
           done < "$RUNNER_TEMP/old-apps"
-          sleep 10
+          sleep 5 # for the processes that an app starts itself
           ps -axo pid=,comm= > "$RUNNER_TEMP/processes"
           grep -F -f "$RUNNER_TEMP/old-apps" "$RUNNER_TEMP/processes" | tee "$RUNNER_TEMP/old-processes" ||
             echo "::warning file=$FILE::The version before isn't running, so this upgrade shows less"
@@ -247,10 +265,18 @@ jobs:
           done < "$RUNNER_TEMP/new-apps"
 
           ps -axo pid=,comm= > "$RUNNER_TEMP/processes"
-          left=$(grep -Fx -f "$RUNNER_TEMP/old-processes" "$RUNNER_TEMP/processes" || true)
-          opened=$(grep -F -f "$RUNNER_TEMP/old-apps" "$RUNNER_TEMP/processes" |
-            grep -vFx -f "$RUNNER_TEMP/old-processes" || true)
-          printf 'Left of the old version:\n%s\nOpened since:\n%s\n' "${left:-none}" "${opened:-none}"
+          left='' opened=''
+          echo "Running after the upgrade:"
+          while read -r pid program; do
+            # Old and new have the same path, so ask whether this process runs the file that is there now.
+            if lsof -a -p "$pid" -d txt -- "$program" > /dev/null 2>&1; then
+              echo "  new: $pid $program"
+              opened=yes
+            elif ps -p "$pid" > /dev/null; then # it may have ended just now
+              echo "  old: $pid $program"
+              left=yes
+            fi
+          done < <(grep -F -f "$RUNNER_TEMP/old-apps" "$RUNNER_TEMP/processes")
           # Homebrew goes by the cask that the old version came with, and opens again what it has quit.
           if jq -e 'any(.casks[0].artifacts[].uninstall[]?; has("quit"))' "$RUNNER_TEMP/old.json" > /dev/null; then
             [[ -z "$left" ]] || error "The old version still runs"
