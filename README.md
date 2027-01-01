@@ -6,7 +6,7 @@ Homebrew packages for r5n-labs projects.
 | --- | --- | --- | --- |
 | [waoch](https://waoch.com) | Self-custody crypto wallet for the terminal | `brew install r5n-labs/tap/waoch` | macOS, arm64 |
 | [invoicy](https://r5n.dev) | Local-first invoicing for Polish sole proprietors | `brew install --cask r5n-labs/tap/invoicy` | macOS 13 or later, arm64 |
-| [hestia](https://r5n.dev/hestia/) | Cleaner and resource monitor for developers, an alpha without any warranty | `brew install --cask r5n-labs/tap/hestia` | macOS 15 or later, arm64 |
+| [hestia](https://r5n.dev/hestia/) | Cleaner and resource monitor for developers, without any warranty | `brew install --cask r5n-labs/tap/hestia` | macOS 15 or later, arm64 |
 
 `waoch` is a command-line program, so it is a formula. Invoicy is a desktop app,
 so it is a cask. The full name adds the tap and trusts only that package; there
@@ -26,8 +26,8 @@ is no need to run `brew tap` first.
   have that copy already, quit Hestia and move it to the Trash before you install
   with Homebrew. If brew says after an upgrade that Hestia did not quit, quit it
   yourself and open it again. If "Open at login" is on, switch it off and on once
-  after each upgrade. Don't go back to an older alpha afterwards: it can't write
-  to the newer database, and does nothing by itself.
+  after each upgrade. Don't go back to an older version afterwards: it can't
+  write to the newer database, and does nothing by itself.
 
   Before `brew uninstall --cask hestia`, run `hestia login off`: once Hestia is
   gone, it can't take itself out of the login items any more. Settings and

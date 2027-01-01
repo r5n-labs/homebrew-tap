@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 cask "hestia" do
-  version "0.1.0-alpha.3"
-  sha256 "df4773e8f53e1489e425e25bdb8cd729423c05c29bd2a2ee43d7631349601cfa"
+  version "0.1.0"
+  sha256 "d47eff3b0adbffe87b15e345578c13cb6485f2c230a480a000fcaff47e96d2dd"
 
   url "https://releases.r5n.dev/hestia/Hestia-#{version}-macos-arm64.dmg"
   name "Hestia"
@@ -10,7 +10,7 @@ cask "hestia" do
   homepage "https://r5n.dev/hestia/"
 
   livecheck do
-    url "https://releases.r5n.dev/hestia/alpha-macos-arm64.json"
+    url "https://releases.r5n.dev/hestia/latest-macos-arm64.json"
     strategy :json do |json|
       json["version"]
     end
@@ -33,13 +33,13 @@ cask "hestia" do
   ]
 
   caveats <<~EOS
-    This is an alpha, without any warranty. Report problems to hestia@r5n.dev.
+    Hestia comes without any warranty. Report problems to hestia@r5n.dev.
 
     Hestia sits in the menu bar and has no icon in the Dock.
     If "Open at login" is on, switch it off and on once after each upgrade:
       hestia login off && hestia login on
 
-    Don't go back to an older alpha afterwards: it can't write to the newer
+    Don't go back to an older version afterwards: it can't write to the newer
     database, and does nothing by itself.
 
     Before you uninstall, take Hestia out of the login items. Once it is gone,
