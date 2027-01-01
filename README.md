@@ -5,7 +5,7 @@ Homebrew packages for r5n-labs projects.
 | Package | What it is | Install | Platforms |
 | --- | --- | --- | --- |
 | [waoch](https://waoch.com) | Self-custody crypto wallet for the terminal | `brew install r5n-labs/tap/waoch` | macOS, arm64 |
-| [invoicy](https://r5n.dev) | Local-first invoicing for Polish sole proprietors | `brew install --cask r5n-labs/tap/invoicy` | macOS 13 or later, arm64 |
+| [invoicy](https://r5n.dev) | Local-first invoicing for Polish sole proprietors | `brew install --cask r5n-labs/tap/invoicy` | macOS 15 or later, arm64 |
 | [hestia](https://r5n.dev/hestia/) | Cleaner and resource monitor for developers, without any warranty | `brew install --cask r5n-labs/tap/hestia` | macOS 15 or later, arm64 |
 
 `waoch` is a command-line program, so it is a formula. Invoicy is a desktop app,
@@ -18,8 +18,9 @@ is no need to run `brew tap` first.
   keep the daemon running, also after you log in again, use
   `brew services start waoch`.
 - **invoicy:** open Invoicy from Applications. Without Homebrew, use the
-  [signed installer](https://releases.r5n.dev/invoicy/Invoicy-macos-arm64.dmg),
-  which updates itself.
+  [signed image](https://releases.r5n.dev/invoicy/Invoicy-macos-arm64.dmg).
+  It does not update itself, so look there for a newer one. Use the image or
+  Homebrew, not both.
 - **hestia:** open Hestia from Applications. It sits in the menu bar and has no
   icon in the Dock. Without Homebrew, use the
   [signed image](https://releases.r5n.dev/hestia/Hestia-macos-arm64.dmg). If you
@@ -51,9 +52,10 @@ run the same version.
 
 ## Maintenance
 
-Each project's release pipeline writes its own file in `Formula/` or `Casks/`.
-Change the generator in that project, not the file here: the next release
-overwrites it.
+waoch's release pipeline writes `Formula/waoch.rb`. Change the generator in that
+project, not the file here: the next release overwrites it. No pipeline writes
+the casks: for each release, change `version` and `sha256` in `Casks/` here, in a
+pull request.
 
 [`ci.yml`](.github/workflows/ci.yml) is the only workflow. It lints the whole
 tap, then installs and tests each changed package on every platform it supports.
