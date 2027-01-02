@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 cask "hestia" do
-  version "0.1.1"
-  sha256 "cbc6b61c109737c52794ff729617ad96efe19f6704394388c14bf72cd679c917"
+  version "0.1.2"
+  sha256 "bacc857018672e5f89d6d0fb87d2815b32d3005c7cb163bc6edae21f69b9091b"
 
   url "https://releases.r5n.dev/hestia/Hestia-#{version}-macos-arm64.dmg"
   name "Hestia"
